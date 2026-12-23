@@ -163,8 +163,10 @@ jobs:
           if [ "v$VERSION" != "$TAG" ]; then echo "Tag $TAG tidak sama dengan versi package.json ($VERSION)"; exit 1; fi
           NOTES="docs/rilis/$TAG.md"
           [ -f "$NOTES" ] || { echo "Catatan rilis $NOTES tidak ada"; exit 1; }
-          ls -la dist-rilis
+          find dist-rilis -type f
           FLAGS=""
           [ "$PRE" = "true" ] && FLAGS="--prerelease"
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "Creator Commerce Toolkit $TAG" --notes-file "$NOTES" $FLAGS \
-            dist-rilis/*Setup*.exe dist-rilis/*Portable*.exe
+          SETUP=$(find dist-rilis -name '*Setup*.exe' | head -1)
+          PORTABLE=$(find dist-rilis -name '*Portable*.exe' | head -1)
+          [ -n "$SETUP" ] && [ -n "$PORTABLE" ] || { echo "File exe tidak ditemukan"; find dist-rilis; exit 1; }
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Creator Commerce Toolkit $TAG" --notes-file "$NOTES" $FLAGS "$SETUP" "$PORTABLE"
