@@ -107,8 +107,13 @@ jobs:
           $out = "$PWD\smoke-result.json"
           $log = "$PWD\smoke-log.txt"
           $p = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test', "--smoke-out=$out", '--enable-logging', "--log-file=$log" -PassThru -NoNewWindow -RedirectStandardOutput smoke-stdout.txt -RedirectStandardError smoke-stderr.txt
-          if (-not $p.WaitForExit(960000)) { Stop-Process -Id $p.Id -Force; Write-Host 'Smoke test melewati batas waktu' }
+          if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force; Write-Host 'Smoke test melewati batas waktu' }
+          Write-Host '--- stdout/stderr ---'
           Get-Content smoke-stdout.txt, smoke-stderr.txt -ErrorAction SilentlyContinue | Select-Object -Last 80
+          Write-Host '--- log Electron ---'
+          Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 60
+          Write-Host '--- proses tersisa ---'
+          Get-Process | Where-Object { $_.ProcessName -match 'CreatorCommerce|ffmpeg|ffprobe|whisper' } | Format-Table -AutoSize | Out-String | Write-Host
           if (-not (Test-Path $out)) { throw "Hasil smoke test tidak ditulis (kode keluar: $($p.ExitCode))" }
           Get-Content $out
           $r = Get-Content $out -Raw | ConvertFrom-Json
