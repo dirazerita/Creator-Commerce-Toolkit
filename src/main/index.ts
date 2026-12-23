@@ -7,7 +7,8 @@ import { markInterruptedJobs, onJobUpdate } from './core/jobs'
 import { getSettings } from './core/settings'
 import { broadcast } from './core/events'
 import { handleMediaProtocol, registerMediaScheme } from './core/media-protocol'
-import { registerAppIpc } from './app-ipc'
+import { registerAppIpc, checkUpdate } from './app-ipc'
+import { installErrorReporter } from './core/error-report'
 import { registerVideoModule } from './modules/video/ipc'
 import { registerClipperModule } from './modules/clipper/ipc'
 import { registerSellerModule } from './modules/seller/ipc'
@@ -97,8 +98,9 @@ async function bootstrap(): Promise<void> {
       responseHeaders: {
         ...details.responseHeaders,
         'Content-Security-Policy': [
-          "default-src 'self'; img-src 'self' data: blob: cct-media:; media-src 'self' blob: cct-media:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' cct-media:" +
-            (process.env.ELECTRON_RENDERER_URL ? ' ws: http://localhost:*' : '')
+          process.env.ELECTRON_RENDERER_URL
+            ? "default-src 'self' http://localhost:* ws://localhost:*; img-src 'self' data: blob: cct-media:; media-src 'self' blob: cct-media:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' http://localhost:*; font-src 'self' data:; connect-src 'self' cct-media: http://localhost:* ws://localhost:*"
+            : "default-src 'self'; img-src 'self' data: blob: cct-media:; media-src 'self' blob: cct-media:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' cct-media:"
         ]
       }
     })
@@ -112,7 +114,15 @@ async function bootstrap(): Promise<void> {
   registerSellerModule()
   onJobUpdate((job) => broadcast('jobs:update', job))
   Menu.setApplicationMenu(null)
+  installErrorReporter()
   createWindow()
+  if (getSettings().autoCheckUpdate) {
+    setTimeout(() => {
+      checkUpdate()
+        .then((u) => u.hasUpdate && broadcast('app:event', { type: 'update', info: u }))
+        .catch(() => undefined)
+    }, 8000)
+  }
 }
 
 app.whenReady().then(bootstrap).catch((err) => {

@@ -1,0 +1,57 @@
+appId: id.creatorcommerce.toolkit
+productName: Creator Commerce Toolkit
+copyright: Copyright © 2026 Creator Commerce Toolkit
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+  - '!node_modules/ffprobe-static/bin/darwin/**'
+  - '!node_modules/ffprobe-static/bin/linux/**'
+  - '!node_modules/ffprobe-static/bin/win32/ia32/**'
+  - '!node_modules/sql.js/dist/*debug*'
+  - '!node_modules/sql.js/dist/*.html'
+  - '!node_modules/sql.js/dist/sql-asm*'
+  - '!node_modules/sql.js/dist/worker*'
+  - '!node_modules/xlsx/dist/**'
+asar: true
+asarUnpack:
+  - node_modules/ffmpeg-static/**
+  - node_modules/ffprobe-static/**
+  - node_modules/sharp/**
+  - node_modules/@img/**
+extraResources:
+  - from: resources/fonts
+    to: fonts
+  - from: resources/bin
+    to: bin
+    filter:
+      - '**/*'
+  - from: resources/icon.png
+    to: icon.png
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  icon: build/icon.png
+  artifactName: ${productName}-${version}-${arch}-${target}.${ext}
+  executableName: CreatorCommerceToolkit
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Creator Commerce Toolkit
+  installerLanguages: [id_ID]
+  language: '1057'
+  artifactName: ${productName}-Setup-${version}-x64.${ext}
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: ${productName}-Portable-${version}-x64.${ext}
+npmRebuild: false
+publish: null

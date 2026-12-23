@@ -8,13 +8,16 @@ import { FAIR_USE_LIMIT, FREE_LIMITS, PLAN_DEVICES } from '@shared/constants'
 import { UserError } from '@shared/errors'
 import { kvDelete, kvGet, kvSet } from './db'
 import { LICENSE_PUBLIC_KEY_B64 } from './license-public-key'
+import { runtime } from './runtime'
 
 const SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex')
 
 function publicKeyB64(): string {
   const fromEnv = import.meta.env?.MAIN_VITE_LICENSE_PUBLIC_KEY
   if (fromEnv && fromEnv.length > 20) return fromEnv
-  return process.env.CCT_LICENSE_PUBLIC_KEY || LICENSE_PUBLIC_KEY_B64
+  // Override lewat variabel lingkungan hanya untuk pengembangan/tes, tidak berlaku di aplikasi terpasang.
+  if (!runtime().isPackaged && process.env.CCT_LICENSE_PUBLIC_KEY) return process.env.CCT_LICENSE_PUBLIC_KEY
+  return LICENSE_PUBLIC_KEY_B64
 }
 
 function b64urlDecode(s: string): Buffer {

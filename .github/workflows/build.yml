@@ -1,0 +1,114 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tes (typecheck + vitest + FFmpeg)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pasang FFmpeg sistem untuk tes
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          sudo ln -sf "$(command -v ffmpeg)" /usr/local/bin/ffmpeg
+          sudo ln -sf "$(command -v ffprobe)" /usr/local/bin/ffprobe
+          ffmpeg -version | head -1
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  windows:
+    name: Installer Windows + smoke test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Unduh whisper.cpp (binary resmi, Windows x64)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; 'User-Agent' = 'cct-ci' }
+          $rel = Invoke-RestMethod -Headers $headers -Uri 'https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest'
+          $asset = $rel.assets | Where-Object { $_.name -eq 'whisper-bin-x64.zip' } | Select-Object -First 1
+          if (-not $asset) { throw "whisper-bin-x64.zip tidak ditemukan di rilis $($rel.tag_name)" }
+          Write-Host "whisper.cpp $($rel.tag_name)"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile whisper.zip
+          Expand-Archive whisper.zip -DestinationPath whisper-tmp -Force
+          New-Item -ItemType Directory -Force resources/bin/whisper | Out-Null
+          $cli = Get-ChildItem whisper-tmp -Recurse -Filter 'whisper-cli.exe' | Select-Object -First 1
+          if (-not $cli) { throw 'whisper-cli.exe tidak ada di arsip' }
+          Copy-Item (Join-Path $cli.DirectoryName '*') resources/bin/whisper/ -Recurse -Force
+          "whisper.cpp $($rel.tag_name) dari $($asset.browser_download_url)" | Out-File resources/bin/whisper/VERSION.txt
+          Get-ChildItem resources/bin/whisper
+
+      - name: Build aplikasi
+        run: npm run build
+        env:
+          MAIN_VITE_LICENSE_PUBLIC_KEY: ${{ vars.LICENSE_PUBLIC_KEY }}
+
+      - name: Paket installer (NSIS + Portable x64)
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Siapkan audio & model tiny untuk uji transkripsi
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Speech
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $s.SetOutputToWaveFile("$PWD\smoke-speech.wav")
+          $s.Speak('Hello. This is a short test of the local transcription feature. Thank you for watching.')
+          $s.Dispose()
+          Invoke-WebRequest -Uri 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin' -OutFile ggml-tiny.bin
+          (Get-Item ggml-tiny.bin).Length
+
+      - name: Smoke test aplikasi terpaket
+        shell: pwsh
+        env:
+          CCT_SMOKE_WHISPER_MODEL: ${{ github.workspace }}\ggml-tiny.bin
+          CCT_SMOKE_AUDIO: ${{ github.workspace }}\smoke-speech.wav
+          CCT_SMOKE_LANG: en
+        run: |
+          $exe = Get-ChildItem release/win-unpacked -Filter 'CreatorCommerceToolkit.exe' | Select-Object -First 1
+          $out = "$PWD\smoke-result.json"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test', "--smoke-out=$out" -Wait -PassThru -NoNewWindow
+          if (-not (Test-Path $out)) { throw "Hasil smoke test tidak ditulis (kode keluar: $($p.ExitCode))" }
+          Get-Content $out
+          $r = Get-Content $out -Raw | ConvertFrom-Json
+          foreach ($s in $r.results) { Write-Host ("{0,-8} {1} ({2} ms)" -f $(if ($s.ok) { 'OK' } else { 'GAGAL' }), $s.name, $s.ms) }
+          if (-not $r.ok) { throw 'Smoke test gagal' }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CreatorCommerceToolkit-Windows-x64
+          path: |
+            release/*.exe
+            smoke-result.json
+          if-no-files-found: warn

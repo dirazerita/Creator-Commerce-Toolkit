@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Clapperboard, FileText, Home as HomeIcon, KeyRound, ListChecks, Settings as SettingsIcon, Store, Video } from 'lucide-react'
 import { PLAN_LABEL } from '@shared/constants'
 import { NavContext, type PageId } from './lib/nav'
 import { useActiveJobs, useAppStatus } from './lib/api'
-import { ToastProvider, cx } from './components/ui'
+import { ToastProvider, cx, useToast } from './components/ui'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import Home from './pages/Home'
 import Queue from './pages/Queue'
@@ -24,6 +24,19 @@ const NAV: { id: PageId; label: string; icon: ReactNode; group?: string }[] = [
   { id: 'license', label: 'Lisensi', icon: <KeyRound className="h-4 w-4" />, group: 'Akun' },
   { id: 'settings', label: 'Pengaturan', icon: <SettingsIcon className="h-4 w-4" />, group: 'Akun' }
 ]
+
+function UpdateNotifier() {
+  const toast = useToast()
+  useEffect(
+    () =>
+      window.cct.on('app:event', (p) => {
+        const e = p as { type?: string; info?: { latest?: string } }
+        if (e.type === 'update') toast.info(`Versi ${e.info?.latest ?? 'baru'} tersedia. Buka menu Lisensi untuk detail.`)
+      }),
+    [toast]
+  )
+  return null
+}
 
 export default function App() {
   const [page, setPage] = useState<PageId>('home')
@@ -64,6 +77,7 @@ export default function App() {
   return (
     <ToastProvider>
       <NavContext.Provider value={navigate}>
+        <UpdateNotifier />
         <div className="flex h-full">
           <aside className="flex w-60 shrink-0 flex-col bg-slate-900 text-slate-300">
             <div className="flex items-center gap-2.5 px-5 pb-4 pt-5">

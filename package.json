@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Aplikasi desktop Windows untuk affiliate, kreator, dan seller Indonesia: batch video affiliate, AI clipper & subtitle, serta batch listing & promo seller. Semua diproses lokal.",
   "author": "Creator Commerce Toolkit",
+  "homepage": "https://github.com/dirazerita/creator-commerce-toolkit",
   "license": "UNLICENSED",
   "private": true,
   "main": "./out/main/index.js",
