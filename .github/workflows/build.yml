@@ -5,6 +5,15 @@ on:
     branches: [main, 'claude/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag rilis (mis. v0.1.0). Kosongkan untuk build biasa.'
+        required: false
+        default: ''
+      prerelease:
+        description: 'Tandai sebagai rilis uji (pre-release)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -129,3 +138,33 @@ jobs:
             smoke-result.json
             smoke-*.txt
           if-no-files-found: warn
+
+  release:
+    name: Terbitkan rilis GitHub
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    needs: [test, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CreatorCommerceToolkit-Windows-x64
+          path: dist-rilis
+      - name: Buat tag dan rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          PRE: ${{ inputs.prerelease }}
+        run: |
+          set -e
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$TAG" ]; then echo "Tag $TAG tidak sama dengan versi package.json ($VERSION)"; exit 1; fi
+          NOTES="docs/rilis/$TAG.md"
+          [ -f "$NOTES" ] || { echo "Catatan rilis $NOTES tidak ada"; exit 1; }
+          ls -la dist-rilis
+          FLAGS=""
+          [ "$PRE" = "true" ] && FLAGS="--prerelease"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Creator Commerce Toolkit $TAG" --notes-file "$NOTES" $FLAGS \
+            dist-rilis/*Setup*.exe dist-rilis/*Portable*.exe
