@@ -87,6 +87,11 @@ async function bootstrap(): Promise<void> {
     registerVideoModule()
     registerClipperModule()
     registerSellerModule()
+    // Pengaman: smoke test tidak boleh menggantung selamanya di CI.
+    setTimeout(() => {
+      console.error('[smoke] waktu habis')
+      app.exit(3)
+    }, 15 * 60_000).unref()
     const code = await runSmokeTest()
     closeDb()
     app.exit(code)

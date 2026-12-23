@@ -24,7 +24,20 @@ export async function runSmokeTest(): Promise<number> {
   const work = path.join(runtime().tempDir, `smoke-${Date.now()}`)
   fs.mkdirSync(work, { recursive: true })
   const results: StepResult[] = []
+  const writeReport = (done: boolean) => {
+    const ok = done && results.every((r) => r.ok)
+    try {
+      fs.mkdirSync(path.dirname(outFile), { recursive: true })
+      fs.writeFileSync(outFile, JSON.stringify({ ok, done, version: runtime().appVersion, platform: `${process.platform}-${process.arch}`, electron: process.versions.electron, results }, null, 2))
+    } catch (err) {
+      console.error('Gagal menulis hasil smoke test', err)
+    }
+    return ok
+  }
   const step = async (name: string, fn: () => Promise<string>) => {
+    results.push({ name: `${name} (berjalan)`, ok: false, detail: 'sedang berjalan', ms: 0 })
+    writeReport(false)
+    results.pop()
     const t = Date.now()
     try {
       const detail = await fn()
@@ -53,14 +66,7 @@ export async function runSmokeTest(): Promise<number> {
   await step('clipper', () => smokeClipper(path.join(work, 'clipper')))
   await step('seller', () => smokeSeller(path.join(work, 'seller')))
 
-  const ok = results.every((r) => r.ok)
-  const report = { ok, version: runtime().appVersion, platform: `${process.platform}-${process.arch}`, electron: process.versions.electron, results }
-  try {
-    fs.mkdirSync(path.dirname(outFile), { recursive: true })
-    fs.writeFileSync(outFile, JSON.stringify(report, null, 2))
-  } catch (err) {
-    console.error('Gagal menulis hasil smoke test', err)
-  }
+  const ok = writeReport(true)
   if (ok) fs.rmSync(work, { recursive: true, force: true })
   return ok ? 0 : 1
 }

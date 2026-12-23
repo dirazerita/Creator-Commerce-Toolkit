@@ -97,6 +97,7 @@ jobs:
 
       - name: Smoke test aplikasi terpaket
         shell: pwsh
+        timeout-minutes: 20
         env:
           CCT_SMOKE_WHISPER_MODEL: ${{ github.workspace }}\ggml-tiny.bin
           CCT_SMOKE_AUDIO: ${{ github.workspace }}\smoke-speech.wav
@@ -104,7 +105,10 @@ jobs:
         run: |
           $exe = Get-ChildItem release/win-unpacked -Filter 'CreatorCommerceToolkit.exe' | Select-Object -First 1
           $out = "$PWD\smoke-result.json"
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test', "--smoke-out=$out" -Wait -PassThru -NoNewWindow
+          $log = "$PWD\smoke-log.txt"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test', "--smoke-out=$out", '--enable-logging', "--log-file=$log" -PassThru -NoNewWindow -RedirectStandardOutput smoke-stdout.txt -RedirectStandardError smoke-stderr.txt
+          if (-not $p.WaitForExit(960000)) { Stop-Process -Id $p.Id -Force; Write-Host 'Smoke test melewati batas waktu' }
+          Get-Content smoke-stdout.txt, smoke-stderr.txt -ErrorAction SilentlyContinue | Select-Object -Last 80
           if (-not (Test-Path $out)) { throw "Hasil smoke test tidak ditulis (kode keluar: $($p.ExitCode))" }
           Get-Content $out
           $r = Get-Content $out -Raw | ConvertFrom-Json
@@ -118,4 +122,5 @@ jobs:
           path: |
             release/*.exe
             smoke-result.json
+            smoke-*.txt
           if-no-files-found: warn
