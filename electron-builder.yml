@@ -15,7 +15,6 @@ files:
   - '!node_modules/sql.js/dist/*.html'
   - '!node_modules/sql.js/dist/sql-asm*'
   - '!node_modules/sql.js/dist/worker*'
-  - '!node_modules/xlsx/dist/**'
 asar: true
 asarUnpack:
   - node_modules/ffmpeg-static/**
