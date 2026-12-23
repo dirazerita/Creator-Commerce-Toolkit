@@ -5,6 +5,7 @@ import { NavContext, type PageId } from './lib/nav'
 import { useActiveJobs, useAppStatus } from './lib/api'
 import { ToastProvider, cx, useToast } from './components/ui'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { BrandLine } from './components/BrandLine'
 import Home from './pages/Home'
 import Queue from './pages/Queue'
 import Templates from './pages/Templates'
@@ -114,6 +115,7 @@ export default function App() {
               </div>
               <div className="mt-1 text-[11px] text-slate-500">Versi {status?.version ?? '-'} · diproses lokal</div>
             </div>
+            <BrandLine dark className="px-5 pb-4" />
           </aside>
           <main className="min-w-0 flex-1 overflow-y-auto">
             {NAV.map((n) => {

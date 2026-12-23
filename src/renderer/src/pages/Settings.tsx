@@ -3,6 +3,7 @@ import { FolderOpen, Save, Settings as SettingsIcon, Upload, Download } from 'lu
 import type { Settings } from '@shared/types'
 import { QUALITY_PRESETS, WHISPER_MODELS } from '@shared/constants'
 import { call, useAsync } from '@/lib/api'
+import { BrandLine } from '@/components/BrandLine'
 import { Alert, Button, Card, Field, Input, NumberInput, PageHeader, Segmented, Select, Spinner, Toggle, useAction } from '@/components/ui'
 
 export default function SettingsPage() {
@@ -127,6 +128,14 @@ export default function SettingsPage() {
               </Button>
             </div>
             <p className="text-xs text-slate-500">Video, foto, dan katalog Anda tidak pernah diunggah. Internet hanya dipakai untuk aktivasi lisensi, unduh model subtitle, dan cek update.</p>
+          </div>
+        </Card>
+
+        <Card title="Tentang aplikasi">
+          <div className="space-y-1.5 text-sm text-slate-600">
+            <p className="font-semibold text-slate-800">Creator Commerce Toolkit</p>
+            <p>Mengolah video dan katalog Anda sendiri secara lokal, tanpa login akun platform dan tanpa bot.</p>
+            <BrandLine className="pt-1 text-sm" />
           </div>
         </Card>
       </div>
